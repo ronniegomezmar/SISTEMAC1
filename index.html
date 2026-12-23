@@ -76,7 +76,7 @@ function toGlosses(text){
   return out;
 }
 function sigml(gl){
-  return '<?xml version="1.0" encoding="utf-8"?><sigml>'+gl.map(g=>'<hns_sign gloss="'+g+'"><hamnosys_nonmanual></hamnosys_nonmanual><hamnosys_manual>'+LEX.signs[g]+'</hamnosys_manual></hns_sign>').join('')+'</sigml>';
+  return '<?xml version="1.0" encoding="utf-8"?><sigml>'+gl.map(g=>'<hns_sign gloss="'+g.replace('Ñ','ENYE')+'"><hamnosys_nonmanual></hamnosys_nonmanual><hamnosys_manual>'+LEX.signs[g]+'</hamnosys_manual></hns_sign>').join('')+'</sigml>';
 }
 let busy=false, queue=[], ready=false;
 const MAXQ=40;
@@ -95,7 +95,7 @@ xsltPolyfillReady().then(()=>new Promise((res,rej)=>{const s=document.createElem
 .then(()=>{
   CWASA.addHook('avatarready',()=>{ready=true;status('Avatar listo. Dale a "Empezar a escuchar".');pump()});
   CWASA.addHook('animidle',()=>{busy=false;$('gloss').textContent='';pump()});
-  CWASA.addHook('avatarsign',d=>{const g=d&&(d.msg&&d.msg.g||d.g);if(g)$('gloss').textContent=String(g).toUpperCase().replace(/^LETRA_|^NUM_/,'').replace('_LETRA','').replace(/_/g,' ')});
+  CWASA.addHook('avatarsign',d=>{const g=d&&(d.msg&&d.msg.g||d.g);if(g)$('gloss').textContent=String(g).toUpperCase().replace(/^LETRA_|^NUM_/,'').replace('_LETRA','').replace('ENYE','Ñ').replace(/_/g,' ')});
   CWASA.addHook('status',m=>{const t=m&&(m.msg||m);if(t==='SiGML invalid'){busy=false;pump()}});
   const AV=(location.hash.slice(1)||'anna');$('av').value=AV;CWASA.init({avSettings:{initAv:AV}});
   setTimeout(()=>{if(!ready){ready=true;status('Avatar listo. Dale a "Empezar a escuchar".')}},6000);
