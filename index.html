@@ -114,17 +114,30 @@ function showCap(f,i){const c=$('cap');c.textContent='';const a=document.createE
 
 // speech recognition
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null, listening=false;
+const UA=navigator.userAgent, IOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const INAPP=/Instagram|FBAN|FBAV|WhatsApp|Line\/|GSA\//.test(UA);
+const LANGS=['es-DO','es-US','es-ES']; let li=0;
+let rec=null, listening=false, done=0, utt='', tmr=null, lastHeard=0;
+const ERR={'not-allowed':'Permite el micrófono: toca el candado/“aA” de la barra y activa Micrófono.','service-not-allowed':'El navegador bloqueó el reconocimiento de voz. En iPhone activa Ajustes › Siri › “Escuchar…” o Dictado (Ajustes › General › Teclado).','audio-capture':'No se encontró micrófono. Revisa que no lo esté usando otra app (Instagram Live, llamada).','network':'El reconocimiento de voz necesita internet. Revisa la conexión.'};
+function words(t){return t.trim().split(/\s+/).filter(Boolean)}
+function flush(t,final){const w=words(t);if(w.length>done){sign(w.slice(done).join(' '));done=w.length}if(final){done=0;utt=''}}
 function startRec(){
+  if(INAPP){status('Estás dentro de Instagram/WhatsApp: ahí no funciona el micrófono. Abre el enlace en Safari (iPhone) o Chrome (Android) con “Abrir en el navegador”.');}
   if(!SR){status('Este navegador no reconoce la voz. En iPhone usa Safari; en Android o computadora usa Google Chrome. Mientras, puedes escribir abajo.');return}
-  rec=new SR(); rec.lang='es-DO'; rec.continuous=true; rec.interimResults=true;
-  rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){const t=r[0].transcript.trim();finalText=(finalText+' '+t).trim().split(' ').slice(-18).join(' ');sign(t)}else interim+=r[0].transcript}showCap(finalText,interim.trim())};
-  rec.onerror=e=>{if(e.error==='not-allowed'){status('Permite el micrófono en Chrome (icono del candado).');stopRec()}else if(e.error==='language-not-supported'){rec.lang='es-ES'}};
-  rec.onend=()=>{if(listening)try{rec.start()}catch(_){}};
-  try{rec.start()}catch(_){}
-  listening=true;$('mic').textContent='Dejar de escuchar';$('mic').classList.add('on');status('Escuchando…');
+  rec=new SR(); rec.lang=LANGS[li]; rec.continuous=!IOS; rec.interimResults=true; rec.maxAlternatives=1;
+  rec.onstart=()=>status('Escuchando… habla cerca del teléfono.');
+  rec.onresult=e=>{lastHeard=Date.now();let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i],t=r[0].transcript;if(r.isFinal){finalText=(finalText+' '+t.trim()).trim().split(' ').slice(-18).join(' ');clearTimeout(tmr);flush(t,true)}else interim+=t}
+    utt=interim; showCap(finalText,interim.trim()); status('Te escucho: '+(interim||finalText).trim().split(' ').slice(-6).join(' '));
+    // si el navegador no cierra la frase, mandamos lo oído tras 0.9 s de pausa
+    clearTimeout(tmr); if(interim) tmr=setTimeout(()=>flush(utt,false),900)};
+  rec.onerror=e=>{const m=ERR[e.error];if(e.error==='language-not-supported'&&li<LANGS.length-1){li++;return}
+    if(m){status(m);if(e.error!=='network')stopRec(true)} else if(e.error!=='no-speech'&&e.error!=='aborted')status('Error de voz: '+e.error)};
+  rec.onend=()=>{if(utt)flush(utt,true);if(listening)setTimeout(()=>{try{rec.lang=LANGS[li];rec.start()}catch(_){}},IOS?250:50)};
+  try{rec.start()}catch(err){status('No se pudo iniciar el micrófono: '+err.message);return}
+  listening=true;$('mic').textContent='Dejar de escuchar';$('mic').classList.add('on');
+  setTimeout(()=>{if(listening&&!lastHeard)status('No me está llegando sonido. Revisa el permiso del micrófono y que no lo use otra app. Prueba escribiendo abajo para ver si el avatar firma.')},8000);
 }
-function stopRec(){listening=false;try{rec&&rec.stop()}catch(_){};$('mic').textContent='Empezar a escuchar';$('mic').classList.remove('on');status('Micrófono apagado.')}
+function stopRec(keep){listening=false;clearTimeout(tmr);try{rec&&rec.stop()}catch(_){};$('mic').textContent='Empezar a escuchar';$('mic').classList.remove('on');if(!keep)status('Micrófono apagado.')}
 $('mic').onclick=()=>listening?stopRec():startRec();
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='h'||e.key==='H')document.body.classList.toggle('hidepanel');if(e.code==='Space'){e.preventDefault();$('mic').click()}});
 }
