@@ -45,7 +45,7 @@ body.noglos #gloss{display:none}
   <label>Fondo <select id="bg"><option value="#00B140">Verde (para OBS)</option><option value="#0047BB">Azul (para OBS)</option><option value="#000000">Negro</option><option value="#FFFFFF">Blanco</option></select></label>
   <label><input type="checkbox" id="cOn" checked> Subtítulos en pantalla</label>
   <label><input type="checkbox" id="gOn"> Mostrar seña actual</label>
-  <label><input type="checkbox" id="spell"> Deletrear palabras que no conoce</label>
+  <label><input type="checkbox" id="spell" checked> Deletrear nombres y palabras que no conoce</label>
   <div id="try"><input type="text" id="txt" placeholder="Escribe una frase para probar"><button id="go">Señar</button></div>
   <div id="status">Cargando avatar…</div>
   <div id="help">Tecla <b>H</b>: ocultar/mostrar este panel · <b>Espacio</b>: micrófono</div>
@@ -55,11 +55,12 @@ const LEX = {"signs": {"ZONA": "<hamsymmlr/> <hamfinger2345/> <hamthumboutmod/> 
 {
 const $=id=>document.getElementById(id);
 const status=m=>{$('status').textContent=m};
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ñ/g,'n');
+const norm=s=>s.toLowerCase().replace(/ñ/g,'\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0001/g,'ñ');
+const FILL=new Set('a al de del el la las lo los le les y e o u en un una unos unas con por para que se es su sus me mi te tu nos ya pues este esta eso esa'.split(' '));
 const ph=Object.keys(LEX.phrases).sort((a,b)=>b.length-a.length);
 
 function toGlosses(text){
-  let s=' '+norm(text).replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ')+' ';
+  let s=' '+norm(text).replace(/[^a-z0-9ñ\s]/g,' ').replace(/\s+/g,' ')+' ';
   const out=[];
   const words=s.trim().split(' ');
   for(let i=0;i<words.length;i++){
@@ -70,7 +71,7 @@ function toGlosses(text){
     if(w in LEX.words){out.push(...LEX.words[w]);continue}
     if(/^\d+$/.test(w)){for(const d of w)out.push('NUM_'+d);continue}
     if(w.endsWith('s')&&w.slice(0,-1) in LEX.words){out.push(...LEX.words[w.slice(0,-1)]);continue}
-    if($('spell').checked&&w.length<=6){for(const c of w.toUpperCase())if(LEX.signs['LETRA_'+c])out.push('LETRA_'+c)}
+    if($('spell').checked&&!FILL.has(w)&&w.length<=14){for(const c of w.toUpperCase())if(LEX.signs['LETRA_'+c])out.push('LETRA_'+c)}
   }
   return out;
 }
@@ -78,7 +79,7 @@ function sigml(gl){
   return '<?xml version="1.0" encoding="utf-8"?><sigml>'+gl.map(g=>'<hns_sign gloss="'+g+'"><hamnosys_nonmanual></hamnosys_nonmanual><hamnosys_manual>'+LEX.signs[g]+'</hamnosys_manual></hns_sign>').join('')+'</sigml>';
 }
 let busy=false, queue=[], ready=false;
-const MAXQ=10;
+const MAXQ=40;
 function pump(){
   if(!ready||busy||!queue.length)return;
   if(queue.length>MAXQ)queue=queue.slice(-MAXQ);
